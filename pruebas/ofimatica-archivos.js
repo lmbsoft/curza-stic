@@ -1,0 +1,27 @@
+const { BASE, OUT, RAIZ } = require('./comun');
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1200, height: 900 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto(BASE + 'ofimatica-gp-archivos/index.html');
+  const hrefs = await p.$$eval('a[href]', as => as.map(a => a.getAttribute('href')));
+  const base = RAIZ + '/ofimatica-gp-archivos/';
+  const rotos = hrefs.filter(h => !/^https?:/.test(h)).filter(h => !fs.existsSync(path.resolve(base, h)));
+  console.log('enlaces:', hrefs.length, '| rotos:', rotos.length ? rotos : 'ninguno');
+  console.log('escenarios:', await p.$$eval('#escenarios .esc', e => e.length), '| documentos:', await p.$$eval('#documentos .esc', e => e.length));
+  await p.click('[data-copiar="registro"]');
+  const clip = await p.evaluate(() => navigator.clipboard.readText());
+  console.log('copiado registro:', clip.split('\n').length, 'líneas; primera:', clip.split('\n')[0]);
+  await p.click('[data-copiar="m7"]');
+  console.log('copiado m7:', JSON.stringify((await p.evaluate(() => navigator.clipboard.readText())).slice(0, 120)));
+  await p.screenshot({ path: OUT + 'archivos.png', fullPage: false });
+  const m = await (await b.newContext({ viewport: { width: 360, height: 740 } })).newPage();
+  await m.goto(BASE + 'ofimatica-gp-archivos/index.html');
+  console.log('ancho 360:', await m.evaluate(() => document.documentElement.scrollWidth));
+  console.log(errs.length ? 'ERRORES: ' + errs.join(' | ') : 'Sin errores de JS');
+  await b.close();
+})();

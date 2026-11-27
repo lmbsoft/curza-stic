@@ -1,0 +1,12 @@
+const { BASE, OUT, RAIZ } = require('./comun');
+const { chromium } = require('playwright'); const fs=require('fs'), path=require('path');
+(async () => { const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+  const errs=[]; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(BASE + 'index.html');
+  const hrefs = await p.$$eval('a.card', as => as.map(a => a.getAttribute('href')));
+  const rotos = hrefs.filter(h => !fs.existsSync(path.resolve(RAIZ, h.replace(/\/$/, '/index.html'))));
+  console.log('tarjetas:', hrefs.length, '| rotas:', rotos.length ? rotos : 'ninguna', '| errores:', errs.length);
+  const box = await p.$('.grid.ofi.gp'); await box.scrollIntoViewIfNeeded();
+  const sec = await p.$('.grid.ofi'); const bb = await sec.boundingBox();
+  await p.screenshot({ path: OUT + 'idx-ofi.png', clip: { x: 0, y: Math.max(0, bb.y - 80), width: 1200, height: 520 } });
+  await b.close(); })();
